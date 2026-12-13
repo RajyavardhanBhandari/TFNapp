@@ -43,3 +43,82 @@ jobs:
 
       - name: Export web bundle
         run: npx expo export --platform web
+
+  dependency-audit:
+    name: npm dependency audit report
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Reconcile package lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix --no-fund || true
+
+      - name: Commit updated lockfile to pull request branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          git diff -- package-lock.json > /tmp/package-lock.patch
+          git fetch origin "$HEAD_BRANCH"
+          git checkout -B "$HEAD_BRANCH" "origin/$HEAD_BRANCH"
+          if [ -s /tmp/package-lock.patch ]; then
+            git apply /tmp/package-lock.patch || true
+          fi
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npm audit fix --no-fund || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: sync and patch dependency lockfile"
+            git push origin "HEAD:$HEAD_BRANCH"
+          else
+            echo "Lockfile already synchronized and patched."
+          fi
+
+      - name: Generate audit report
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node <<'NODE'
+          const fs = require('node:fs');
+          const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          const counts = report.metadata?.vulnerabilities ?? {};
+          console.log('Dependency audit summary');
+          console.log(JSON.stringify(counts, null, 2));
+          for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+            console.log([
+              item.severity,
+              name,
+              item.isDirect ? 'direct' : 'transitive',
+              `range=${item.range}`,
+              `fixAvailable=${JSON.stringify(item.fixAvailable)}`
+            ].join(' | '));
+          }
+          NODE
+
+      - name: Upload full audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: |
+            npm-audit.json
+            package-lock.json
+          if-no-files-found: error
+          retention-days: 14
