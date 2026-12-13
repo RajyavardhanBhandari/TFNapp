@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Linking, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import RenderHTML from 'react-native-render-html';
 import { AppHeader } from '../../src/components/AppHeader';
@@ -8,6 +8,8 @@ import { Screen } from '../../src/components/Screen';
 import { getArticleById, getRelatedArticlesForArticle, type TfnArticle } from '../../src/content';
 import { getArticleReadingTime, getRelatedArticles, sanitizeArticleHtml } from '../../src/content/article';
 import { useAppTheme } from '../../src/theme';
+import { useAuth } from '../../src/user/auth';
+import { isArticleSaved, saveArticle, unsaveArticle } from '../../src/saved/service';
 
 function Skeleton({ height }: { height: number }) {
   const theme = useAppTheme();
@@ -16,6 +18,7 @@ function Skeleton({ height }: { height: number }) {
 
 export default function ArticleDetailScreen() {
   const theme = useAppTheme();
+  const auth = useAuth();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -24,6 +27,8 @@ export default function ArticleDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string>();
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async (refresh = false) => {
     const articleId = Number(id);
@@ -56,12 +61,33 @@ export default function ArticleDetailScreen() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    let active = true;
+    if (auth.state !== 'authenticated' || !article) { setSaved(false); return () => { active = false; }; }
+    void isArticleSaved(article.id).then((value) => { if (active) setSaved(value); }).catch(() => { if (active) setSaved(false); });
+    return () => { active = false; };
+  }, [article?.id, auth.state, auth.user?.id]);
+
   const html = useMemo(() => article ? sanitizeArticleHtml(article.contentHtml) : '', [article]);
   const contentWidth = Math.max(280, width - 36);
 
+  const toggleSaved = useCallback(async () => {
+    if (!article || saving) return;
+    if (auth.state !== 'authenticated') { router.push('/auth/sign-in'); return; }
+    setSaving(true);
+    try {
+      if (saved) { await unsaveArticle(article.id); setSaved(false); }
+      else { await saveArticle(article.id); setSaved(true); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not update your saved stories.');
+    } finally { setSaving(false); }
+  }, [article, auth.state, router, saved, saving]);
+
   const share = useCallback(async () => {
     if (!article?.canonicalUrl) return;
-    try { await Linking.openURL(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(article.canonicalUrl)}`); } catch { /* sharing is best effort until native share boundary is added */ }
+    try {
+      await Share.share({ title: article.title, message: `${article.title}\n\n${article.canonicalUrl}`, url: article.canonicalUrl });
+    } catch { /* The native share sheet may be dismissed by the user. */ }
   }, [article]);
 
   return (
@@ -92,7 +118,7 @@ export default function ArticleDetailScreen() {
           </View>
           {article.featuredImage?.url ? <Image accessibilityLabel={article.featuredImage.alt || article.title} source={{ uri: article.featuredImage.url }} resizeMode="cover" style={[styles.hero, { backgroundColor: theme.colors.surface, aspectRatio: article.featuredImage.width && article.featuredImage.height ? article.featuredImage.width / article.featuredImage.height : 16 / 9 }]} /> : null}
           <View style={[styles.actions, { borderColor: theme.colors.border }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Save article" onPress={() => undefined} style={styles.action}><Text style={[styles.actionText, { color: theme.colors.text }]}>Save</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={saved ? "Remove saved article" : "Save article"} disabled={saving} onPress={() => void toggleSaved()} style={styles.action}><Text style={[styles.actionText, { color: theme.colors.text }]}>{saving ? "Saving…" : saved ? "Saved ✓" : "Save"}</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Share article" onPress={() => void share()} style={styles.action}><Text style={[styles.actionText, { color: theme.colors.text }]}>Share</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Open article on website" onPress={() => void Linking.openURL(article.canonicalUrl)} style={styles.action}><Text style={[styles.actionText, { color: theme.colors.text }]}>Website</Text></Pressable>
           </View>
