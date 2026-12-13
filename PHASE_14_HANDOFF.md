@@ -2,7 +2,7 @@
 
 ## Status
 Implementation branch: `feat/phase-14-funding-business`.
-Scope delivered in this increment: a Funding & Business editorial discovery hub built on the existing WordPress content pipeline. Pull request/CI review pending.
+Scope delivered in this increment: a Funding & Business editorial discovery hub built on the existing WordPress content pipeline. PR #17 was merged into `feat/phase-7-personalization` after CI passed.
 
 ## Product behaviour
 - Adds `/funding-business` as a dedicated mobile screen.
@@ -27,7 +27,8 @@ The public TFN site currently surfaces Founder Directory, Startup Directory and 
 - Reuses the existing WordPress REST API and normalized article/category models.
 
 ## Verification
-- TypeScript and Expo web export: pending PR CI.
+- GitHub Actions CI: passed on 2026-12-13 (dependency installation, TypeScript type-check and Expo web export).
+- PR #17 merged into `feat/phase-7-personalization`; merge commit `c0e61c2400ff504cef559081d5bbd9a11f57197d`.
 - Live runtime testing against the WordPress API: pending.
 - Physical iOS/Android testing: pending.
 
@@ -36,6 +37,9 @@ The public TFN site currently surfaces Founder Directory, Startup Directory and 
 2. Decide whether structured funding/company data is maintained in WordPress, a licensed provider, or a separately governed data pipeline.
 3. Add source attribution, last-verified timestamps and stale-data handling before showing structured funding facts.
 4. Add any required filters only after confirming the available fields.
+
+## Phase 14 status
+Code integration is complete and CI-verified. Do not treat the structured directories/funding data component as complete until a verified machine-readable source is confirmed and native app testing is performed.
 
 ## Next roadmap phase
 Phase 15 — Ads & Monetisation, followed by Phase 16 — V1 Launch and production hardening.
