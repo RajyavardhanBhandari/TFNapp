@@ -1,6 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCached, setCached } from './cache';
 import { getArticles, getCategories } from './wordpress';
 import type { TfnArticle, TfnCategory } from './types';
+
+const PERSISTENT_HOME_CACHE_KEY = 'tfn:home-content:v2';
 
 export type HomeContent = {
   latest: TfnArticle[];
@@ -55,9 +58,26 @@ export async function getHomeContent(): Promise<HomeContent> {
   const cached = getCached<HomeContent>(cacheKey);
   if (cached) return cached;
 
+  // Render the last successful feed immediately on cold launches while offline
+  // or while WordPress is still warming up.
+  try {
+    const persisted = await AsyncStorage.getItem(PERSISTENT_HOME_CACHE_KEY);
+    if (persisted) {
+      const parsed = JSON.parse(persisted) as HomeContent;
+      if (parsed && Array.isArray(parsed.latest)) {
+        setCached(cacheKey, parsed);
+        if (parsed.categories?.length) setCached('home:content:v2:enriched', parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // A corrupt or unavailable local cache must never block the network feed.
+  }
+
   const latestPage = await getArticles({ page: 1, perPage: 8 });
   const result = primaryContent(uniqueArticles(latestPage.items));
   setCached(cacheKey, result);
+  void AsyncStorage.setItem(PERSISTENT_HOME_CACHE_KEY, JSON.stringify(result)).catch(() => undefined);
   return result;
 }
 
@@ -157,5 +177,6 @@ export async function enrichHomeContent(base: HomeContent): Promise<HomeContent>
 
   setCached(cacheKey, result);
   setCached('home:content:v2', result);
+  void AsyncStorage.setItem(PERSISTENT_HOME_CACHE_KEY, JSON.stringify(result)).catch(() => undefined);
   return result;
 }
