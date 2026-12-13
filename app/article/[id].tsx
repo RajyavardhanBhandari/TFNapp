@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import RenderHTML from 'react-native-render-html';
 import { AppHeader } from '../../src/components/AppHeader';
 import { ArticleCard } from '../../src/components/ArticleCard';
 import { Screen } from '../../src/components/Screen';
-import { getArticleById, getArticles, getRelatedArticlesForArticle, type TfnArticle } from '../../src/content';
+import { getArticleById, getRelatedArticlesForArticle, type TfnArticle } from '../../src/content';
 import { getArticleReadingTime, getRelatedArticles, sanitizeArticleHtml } from '../../src/content/article';
 import { useAppTheme } from '../../src/theme';
 
@@ -37,6 +37,9 @@ export default function ArticleDetailScreen() {
       if (refresh) setRefreshing(true); else setLoading(true);
       const result = await getArticleById(articleId);
       setArticle(result);
+      // Show the article as soon as its own request completes. Related stories
+      // are secondary and must not keep the full article behind a loader.
+      setLoading(false);
       try {
         const candidates = await getRelatedArticlesForArticle(result);
         setRelated(getRelatedArticles(result, candidates));
@@ -87,7 +90,7 @@ export default function ArticleDetailScreen() {
               <Text style={[styles.meta, { color: theme.colors.mutedText }]}>{new Date(article.publishedAt).toLocaleDateString()} · {getArticleReadingTime(article)} min read</Text>
             </View>
           </View>
-          {article.featuredImage?.url ? <Image accessibilityLabel={article.featuredImage.alt || article.title} source={{ uri: article.featuredImage.url }} resizeMode="cover" style={[styles.hero, { aspectRatio: article.featuredImage.width && article.featuredImage.height ? article.featuredImage.width / article.featuredImage.height : 16 / 9 }]} /> : null}
+          {article.featuredImage?.url ? <Image accessibilityLabel={article.featuredImage.alt || article.title} source={{ uri: article.featuredImage.url }} resizeMode="cover" style={[styles.hero, { backgroundColor: theme.colors.surface, aspectRatio: article.featuredImage.width && article.featuredImage.height ? article.featuredImage.width / article.featuredImage.height : 16 / 9 }]} /> : null}
           <View style={[styles.actions, { borderColor: theme.colors.border }]}>
             <Pressable accessibilityRole="button" accessibilityLabel="Save article" onPress={() => undefined} style={styles.action}><Text style={[styles.actionText, { color: theme.colors.text }]}>Save</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Share article" onPress={() => void share()} style={styles.action}><Text style={[styles.actionText, { color: theme.colors.text }]}>Share</Text></Pressable>
@@ -131,7 +134,7 @@ const styles = StyleSheet.create({
   metaCopy: { flex: 1 },
   author: { fontSize: 14, fontWeight: '800' },
   meta: { fontSize: 12, marginTop: 3 },
-  hero: { width: '100%', maxHeight: 420, borderRadius: 16, backgroundColor: '#E7E7EA' },
+  hero: { width: '100%', maxHeight: 420, borderRadius: 16 },
   actions: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginVertical: 20 },
   action: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontSize: 13, fontWeight: '800' },
