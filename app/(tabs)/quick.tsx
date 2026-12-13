@@ -21,6 +21,8 @@ import { getQuickFeed } from '../../src/content/quick';
 import type { TfnArticle } from '../../src/content/types';
 import { recordQuickSignal, undoQuickSignal } from '../../src/content/signals';
 import { useAppTheme } from '../../src/theme';
+import { useAuth } from '../../src/user/auth';
+import { isArticleSaved, saveArticle, unsaveArticle } from '../../src/saved/service';
 
 const SWIPE_RATIO = 0.22;
 
@@ -34,6 +36,7 @@ type GestureAction = 'interested' | 'not_interested';
 
 export default function QuickScreen() {
   const theme = useAppTheme();
+  const auth = useAuth();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const [articles, setArticles] = useState<TfnArticle[]>([]);
@@ -45,6 +48,8 @@ export default function QuickScreen() {
   const [error, setError] = useState(false);
   const [lastAction, setLastAction] = useState<Action>();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [currentSaved, setCurrentSaved] = useState(false);
+  const [savingCurrent, setSavingCurrent] = useState(false);
   const position = useRef(new Animated.ValueXY()).current;
   const threshold = Math.max(75, width * SWIPE_RATIO);
 
@@ -71,6 +76,13 @@ export default function QuickScreen() {
   }, [load]);
 
   const current = articles[index];
+
+  useEffect(() => {
+    let active = true;
+    if (auth.state !== 'authenticated' || !current) { setCurrentSaved(false); return () => { active = false; }; }
+    void isArticleSaved(current.id).then((value) => { if (active) setCurrentSaved(value); }).catch(() => { if (active) setCurrentSaved(false); });
+    return () => { active = false; };
+  }, [current?.id, auth.state, auth.user?.id]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore) return;
@@ -184,6 +196,19 @@ export default function QuickScreen() {
     setLastAction(undefined);
     position.setValue({ x: 0, y: 0 });
     setMenuOpen(false);
+  };
+
+  const toggleCurrentSaved = async () => {
+    if (!current || savingCurrent) return;
+    setMenuOpen(false);
+    if (auth.state !== 'authenticated') { router.push('/auth/sign-in'); return; }
+    setSavingCurrent(true);
+    try {
+      if (currentSaved) { await unsaveArticle(current.id); setCurrentSaved(false); }
+      else { await saveArticle(current.id); setCurrentSaved(true); }
+    } catch {
+      Alert.alert('Could not update saved stories', 'Please try again in a moment.');
+    } finally { setSavingCurrent(false); }
   };
 
   const shareCurrent = async () => {
@@ -388,6 +413,11 @@ export default function QuickScreen() {
             <Pressable style={styles.menuItem} onPress={() => void recordFeedback('not_interested')}>
               <Text style={[styles.menuItemTitle, { color: theme.colors.text }]}>Not interested</Text>
               <Text style={[styles.menuItemBody, { color: theme.colors.mutedText }]}>Tell TFN you want less of this type of story</Text>
+            </Pressable>
+
+            <Pressable style={styles.menuItem} onPress={() => void toggleCurrentSaved()}>
+              <Text style={[styles.menuItemTitle, { color: theme.colors.text }]}>{savingCurrent ? "Saving…" : currentSaved ? "Remove saved story" : "Save story"}</Text>
+              <Text style={[styles.menuItemBody, { color: theme.colors.mutedText }]}>Keep this Quick Read in your Saved Stories.</Text>
             </Pressable>
 
             <Pressable style={styles.menuItem} onPress={() => void shareCurrent()}>
