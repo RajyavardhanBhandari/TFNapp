@@ -57,6 +57,9 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Reconcile package lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
@@ -85,6 +88,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: npm-audit-report
-          path: npm-audit.json
+          path: |
+            npm-audit.json
+            package-lock.json
           if-no-files-found: error
           retention-days: 14
