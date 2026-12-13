@@ -96,6 +96,7 @@ export async function enrichHomeContent(base: HomeContent): Promise<HomeContent>
       latest: base.latest,
       featured: base.featured,
       forYou: base.forYou,
+      pagination: base.pagination,
     };
   }
 
