@@ -14,12 +14,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!supabase) return;
     let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setSession(data.session);
-      setState(data.session ? 'authenticated' : 'unauthenticated');
-    });
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        if (!mounted) return;
+        setSession(data.session);
+        setState(data.session ? 'authenticated' : 'unauthenticated');
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setSession(null);
+        setState('unauthenticated');
+      });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!mounted) return;
       setSession(nextSession);
       setState(nextSession ? 'authenticated' : 'unauthenticated');
     });
