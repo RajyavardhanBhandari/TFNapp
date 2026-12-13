@@ -3,7 +3,7 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { AppHeader } from '../../src/components/AppHeader';
 import { Screen } from '../../src/components/Screen';
 import { useAppTheme } from '../../src/theme';
-import { getMyInterests, saveMyInterests, TFN_INTERESTS, type TfnInterest } from '../../src/user/interests';
+import { getMyInterests, getPersonalizationConsent, saveMyInterests, setPersonalizationConsent, TFN_INTERESTS, type TfnInterest } from '../../src/user/interests';
 
 export default function Interests() {
   const theme = useAppTheme();
@@ -11,6 +11,7 @@ export default function Interests() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [personalizationEnabled, setPersonalizationEnabled] = useState(false);
   const [error, setError] = useState('');
   const intro = useRef(new Animated.Value(0)).current;
   const buttonScale = useRef(new Animated.Value(1)).current;
@@ -19,7 +20,9 @@ export default function Interests() {
     setLoading(true);
     setError('');
     try {
-      setSelected(await getMyInterests());
+      const [interests, consent] = await Promise.all([getMyInterests(), getPersonalizationConsent()]);
+      setSelected(interests);
+      setPersonalizationEnabled(consent);
       Animated.timing(intro, { toValue: 1, duration: 350, useNativeDriver: true }).start();
     } catch {
       setError('Could not load your interests. Please try again.');
@@ -36,6 +39,14 @@ export default function Interests() {
     setSelected((current) => current.some((x) => x.type === item.type && x.key === item.key)
       ? current.filter((x) => !(x.type === item.type && x.key === item.key))
       : current.length >= 15 ? current : [...current, item]);
+  }
+
+  async function togglePersonalization() {
+    const next = !personalizationEnabled;
+    setBusy(true); setError(''); setMessage('');
+    try { await setPersonalizationConsent(next); setPersonalizationEnabled(next); setMessage(next ? 'Personalized recommendations are enabled.' : 'Personalized recommendations are turned off.'); }
+    catch { setError('Could not update your personalization preference. Please try again.'); }
+    finally { setBusy(false); }
   }
 
   async function save() {
@@ -79,6 +90,15 @@ export default function Interests() {
       <AppHeader title="Interests" back />
       <ScrollView contentContainerStyle={styles.wrap} showsVerticalScrollIndicator={false}>
         <Animated.View style={{ opacity: intro, transform: [{ translateY: intro.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
+          <View style={[styles.consentCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.groupTitle, { color: theme.colors.text }]}>Personalized recommendations</Text>
+              <Text style={[styles.body, { color: theme.colors.mutedText, marginTop: 4 }]}>When enabled, TFN uses your selected interests and Quick feedback to rank stories in your For You feed. You can turn this off anytime.</Text>
+            </View>
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: personalizationEnabled }} disabled={busy} onPress={() => void togglePersonalization()} style={[styles.switch, { backgroundColor: personalizationEnabled ? theme.colors.accent : theme.colors.border }]}>
+              <View style={[styles.switchKnob, { alignSelf: personalizationEnabled ? 'flex-end' : 'flex-start', backgroundColor: theme.colors.surface }]} />
+            </Pressable>
+          </View>
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.eyebrow, { color: theme.colors.accent }]}>YOUR TFN SIGNALS</Text>
@@ -131,6 +151,9 @@ export default function Interests() {
 const styles = StyleSheet.create({
   wrap: { maxWidth: 700, width: '100%', alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 60 },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 18 },
+  consentCard: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderRadius: 16, padding: 15, marginBottom: 22 },
+  switch: { width: 48, height: 28, borderRadius: 14, padding: 3, justifyContent: 'center' },
+  switchKnob: { width: 22, height: 22, borderRadius: 11 },
   eyebrow: { fontSize: 11, fontWeight: '900', letterSpacing: 1.7 },
   title: { fontSize: 34, lineHeight: 40, fontWeight: '900', letterSpacing: -0.6, marginTop: 6 },
   body: { fontSize: 16, lineHeight: 24, marginTop: 10, marginBottom: 4 },
