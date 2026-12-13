@@ -12,9 +12,10 @@ Deno.serve(async(req:Request)=>{
  let body:{notification_id?:string};try{body=await req.json();}catch{return json({error:"Invalid JSON"},400);}
  if(!body.notification_id||!/^[0-9a-f-]{36}$/i.test(body.notification_id))return json({error:"notification_id is required"},400);
  const admin=createClient(url,key);
- const {data:n,error}=await admin.from("notifications").select("id,user_id,category,title,body,data,deep_link,push_status").eq("id",body.notification_id).maybeSingle();
+ const {data:n,error}=await admin.from("notifications").select("id,user_id,category,title,body,data,deep_link,push_status,delivery_decision").eq("id",body.notification_id).maybeSingle();
  if(error||!n)return json({error:"Notification not found"},404);
  if(n.push_status==="sent")return json({status:"already_sent"});
+ if(n.delivery_decision!=="send_now"&&n.delivery_decision!=="push_only")return json({status:"skipped_by_intelligence",delivery_decision:n.delivery_decision});
  const {data:p}=await admin.from("notification_preferences").select("push_enabled").eq("user_id",n.user_id).eq("category",n.category).maybeSingle();
  if(p?.push_enabled===false){await admin.from("notifications").update({push_status:"skipped",push_error:null}).eq("id",n.id);return json({status:"skipped_by_preference"});}
  const {data:devices,error:dError}=await admin.from("push_devices").select("id,expo_push_token").eq("user_id",n.user_id).is("disabled_at",null);
