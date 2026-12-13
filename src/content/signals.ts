@@ -21,10 +21,13 @@ export async function undoQuickSignal(id: string): Promise<boolean> {
   if (!supabase) return false;
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return false;
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('user_content_signals')
     .update({ is_active: false, undone_at: new Date().toISOString() })
     .eq('id', id)
-    .eq('user_id', user.id);
-  return !error;
+    .eq('user_id', user.id)
+    .eq('is_active', true)
+    .select('id')
+    .maybeSingle();
+  return !error && Boolean(data?.id);
 }
