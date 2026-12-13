@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   Image,
   Modal,
@@ -29,7 +30,7 @@ type Action = {
   direction: 'interested' | 'not_interested';
 };
 
-type GestureAction = 'next' | 'previous' | 'interested' | 'not_interested';
+type GestureAction = 'interested' | 'not_interested';
 
 export default function QuickScreen() {
   const theme = useAppTheme();
@@ -70,7 +71,12 @@ export default function QuickScreen() {
     async (type: 'interested' | 'not_interested') => {
       if (!current) return;
       const signalType = type === 'interested' ? 'right_swipe' : 'left_swipe';
-      const result = await recordQuickSignal(current.id, signalType);
+      let result: Awaited<ReturnType<typeof recordQuickSignal>>;
+      try {
+        result = await recordQuickSignal(current.id, signalType);
+      } catch {
+        result = { recorded: false, reason: 'error' };
+      }
       setLastAction({
         article: current,
         signalId: result.recorded ? result.id : undefined,
@@ -78,22 +84,24 @@ export default function QuickScreen() {
       });
       setIndex((value) => Math.min(value + 1, articles.length));
       position.setValue({ x: 0, y: 0 });
+      if (!result.recorded) {
+        if (result.reason === 'guest') {
+          Alert.alert(
+            'Sign in to save your preferences',
+            'You can browse Quick as a guest, but you need an account to save interested and not interested signals.',
+            [
+              { text: 'Not now', style: 'cancel' },
+              { text: 'Sign in', onPress: () => router.push('/auth/sign-in') },
+            ],
+          );
+        } else if (result.reason === 'not_configured') {
+          Alert.alert('Preferences unavailable', 'TFN account services are not configured on this build.');
+        } else {
+          Alert.alert('Preference not saved', 'Your swipe was shown, but TFN could not save this preference. Please try again later.');
+        }
+      }
     },
-    [articles.length, current, position],
-  );
-
-  const navigate = useCallback(
-    (direction: 'next' | 'previous') => {
-      setMenuOpen(false);
-      setLastAction(undefined);
-      setIndex((value) =>
-        direction === 'next'
-          ? Math.min(value + 1, articles.length)
-          : Math.max(value - 1, 0),
-      );
-      position.setValue({ x: 0, y: 0 });
-    },
-    [articles.length, position],
+    [articles.length, current, position, router],
   );
 
   const runGesture = useCallback(
@@ -101,24 +109,14 @@ export default function QuickScreen() {
       if (!current) return;
       setMenuOpen(false);
 
-      if (action === 'next' || action === 'previous') {
-        const targetX = action === 'next' ? width * 1.15 : -width * 1.15;
-        Animated.timing(position, {
-          toValue: { x: targetX, y: 0 },
-          duration: 180,
-          useNativeDriver: true,
-        }).start(() => navigate(action));
-        return;
-      }
-
-      const targetY = action === 'interested' ? -height * 0.9 : height * 0.9;
+      const targetX = action === 'interested' ? width * 1.15 : -width * 1.15;
       Animated.timing(position, {
-        toValue: { x: 0, y: targetY },
+        toValue: { x: targetX, y: 0 },
         duration: 180,
         useNativeDriver: true,
       }).start(() => void recordFeedback(action));
     },
-    [current, height, navigate, position, recordFeedback, width],
+    [current, position, recordFeedback, width],
   );
 
   const panResponder = useMemo(
@@ -130,13 +128,8 @@ export default function QuickScreen() {
           position.setValue({ x: gesture.dx, y: gesture.dy });
         },
         onPanResponderRelease: (_, gesture) => {
-          const horizontal = Math.abs(gesture.dx) >= Math.abs(gesture.dy);
-          if (horizontal && Math.abs(gesture.dx) >= threshold) {
-            runGesture(gesture.dx > 0 ? 'next' : 'previous');
-            return;
-          }
-          if (!horizontal && Math.abs(gesture.dy) >= threshold) {
-            runGesture(gesture.dy < 0 ? 'interested' : 'not_interested');
+          if (Math.abs(gesture.dx) >= threshold && Math.abs(gesture.dx) > Math.abs(gesture.dy)) {
+            runGesture(gesture.dx > 0 ? 'interested' : 'not_interested');
             return;
           }
           Animated.spring(position, {
@@ -150,7 +143,13 @@ export default function QuickScreen() {
 
   const undo = async () => {
     if (!lastAction || index === 0) return;
-    if (lastAction.signalId) await undoQuickSignal(lastAction.signalId);
+    if (lastAction.signalId) {
+      const undone = await undoQuickSignal(lastAction.signalId);
+      if (!undone) {
+        Alert.alert('Could not undo', 'TFN could not reverse the saved preference. Please try again.');
+        return;
+      }
+    }
     setIndex((value) => value - 1);
     setLastAction(undefined);
     position.setValue({ x: 0, y: 0 });
@@ -173,31 +172,22 @@ export default function QuickScreen() {
     }
   };
 
+  const interestedOpacity = position.x.interpolate({
+    inputRange: [0, threshold],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+  const notInterestedOpacity = position.x.interpolate({
+    inputRange: [-threshold, 0],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+
   const rotate = position.x.interpolate({
     inputRange: [-width, 0, width],
     outputRange: ['-9deg', '0deg', '9deg'],
   });
 
-  const interestedOpacity = position.y.interpolate({
-    inputRange: [-threshold, 0],
-    outputRange: [1, 0],
-    extrapolate: 'clamp',
-  });
-  const notInterestedOpacity = position.y.interpolate({
-    inputRange: [0, threshold],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-  const nextOpacity = position.x.interpolate({
-    inputRange: [0, threshold],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-  const previousOpacity = position.x.interpolate({
-    inputRange: [-threshold, 0],
-    outputRange: [1, 0],
-    extrapolate: 'clamp',
-  });
 
   return (
     <Screen scroll={false}>
@@ -250,7 +240,7 @@ export default function QuickScreen() {
         <>
           <View style={styles.gestureHint}>
             <Text style={[styles.hint, { color: theme.colors.mutedText }]}>
-              ← Previous · Next → · ↑ Interested · ↓ Not interested
+              ← Not interested · Right → Interested · Tap to read
             </Text>
           </View>
 
@@ -288,12 +278,13 @@ export default function QuickScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Open story"
-                onPress={() =>
+                onPress={() => {
+                  void recordQuickSignal(current.id, 'article_opened').catch(() => undefined);
                   router.push({
                     pathname: '/article/[id]',
                     params: { id: String(current.id) },
-                  })
-                }
+                  });
+                }}
                 style={styles.cardPress}
               >
                 {current.featuredImage?.url ? (
@@ -321,19 +312,21 @@ export default function QuickScreen() {
                 </View>
               </Pressable>
 
-              <Animated.View pointerEvents="none" style={[styles.feedback, styles.feedbackNext, { opacity: nextOpacity }]}>
-                <Text style={[styles.feedbackText, { color: theme.colors.inverseText, backgroundColor: theme.colors.text }]}>NEXT</Text>
-              </Animated.View>
-              <Animated.View pointerEvents="none" style={[styles.feedback, styles.feedbackPrevious, { opacity: previousOpacity }]}>
-                <Text style={[styles.feedbackText, { color: theme.colors.inverseText, backgroundColor: theme.colors.text }]}>PREVIOUS</Text>
-              </Animated.View>
-              <Animated.View pointerEvents="none" style={[styles.feedback, styles.feedbackTop, { opacity: interestedOpacity }]}>
+              <Animated.View pointerEvents="none" style={[styles.feedback, styles.feedbackNext, { opacity: interestedOpacity }]}>
                 <Text style={[styles.feedbackText, { color: theme.colors.inverseText, backgroundColor: theme.colors.text }]}>INTERESTED</Text>
               </Animated.View>
-              <Animated.View pointerEvents="none" style={[styles.feedback, styles.feedbackBottom, { opacity: notInterestedOpacity }]}>
+              <Animated.View pointerEvents="none" style={[styles.feedback, styles.feedbackPrevious, { opacity: notInterestedOpacity }]}>
                 <Text style={[styles.feedbackText, { color: theme.colors.inverseText, backgroundColor: theme.colors.text }]}>NOT INTERESTED</Text>
               </Animated.View>
             </Animated.View>
+          </View>
+          <View style={styles.accessibleActions}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Not interested in this story" onPress={() => runGesture('not_interested')} style={[styles.actionButton, { borderColor: theme.colors.border }]}>
+              <Text style={[styles.actionText, { color: theme.colors.text }]}>Not interested</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Interested in this story" onPress={() => runGesture('interested')} style={[styles.actionButton, { backgroundColor: theme.colors.text }]}>
+              <Text style={[styles.actionText, { color: theme.colors.inverseText }]}>Interested</Text>
+            </Pressable>
           </View>
         </>
       )}
@@ -364,14 +357,6 @@ export default function QuickScreen() {
             <Pressable style={styles.menuItem} onPress={() => void shareCurrent()}>
               <Text style={[styles.menuItemTitle, { color: theme.colors.text }]}>Share story</Text>
               <Text style={[styles.menuItemBody, { color: theme.colors.mutedText }]}>Share the article outside TFN</Text>
-            </Pressable>
-
-            <Pressable style={styles.menuItem} onPress={() => navigate('previous')} disabled={index === 0}>
-              <Text style={[styles.menuItemTitle, { color: theme.colors.text, opacity: index === 0 ? 0.4 : 1 }]}>Previous story</Text>
-            </Pressable>
-
-            <Pressable style={styles.menuItem} onPress={() => navigate('next')}>
-              <Text style={[styles.menuItemTitle, { color: theme.colors.text }]}>Next story</Text>
             </Pressable>
 
             {lastAction ? (
@@ -415,8 +400,9 @@ const styles = StyleSheet.create({
   feedback: { position: 'absolute', zIndex: 3 },
   feedbackNext: { right: 18, top: 18 },
   feedbackPrevious: { left: 18, top: 18 },
-  feedbackTop: { alignSelf: 'center', top: 18 },
-  feedbackBottom: { alignSelf: 'center', bottom: 18 },
+  accessibleActions: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  actionButton: { flex: 1, minHeight: 46, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  actionText: { fontSize: 13, fontWeight: '800' },
   feedbackText: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, fontSize: 12, fontWeight: '900', letterSpacing: 0.7 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end', padding: 16 },
   menu: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, padding: 8, maxHeight: '78%' },
