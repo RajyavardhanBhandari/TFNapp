@@ -43,7 +43,7 @@ export default function QuickScreen() {
   const [lastAction, setLastAction] = useState<Action>();
   const [menuOpen, setMenuOpen] = useState(false);
   const position = useRef(new Animated.ValueXY()).current;
-  const threshold = Math.max(75, Math.min(width, height) * SWIPE_RATIO);
+  const threshold = Math.max(75, width * SWIPE_RATIO);
 
   const load = useCallback(async () => {
     try {
@@ -70,6 +70,7 @@ export default function QuickScreen() {
   const recordFeedback = useCallback(
     async (type: 'interested' | 'not_interested') => {
       if (!current) return;
+      setMenuOpen(false);
       const signalType = type === 'interested' ? 'right_swipe' : 'left_swipe';
       let result: Awaited<ReturnType<typeof recordQuickSignal>>;
       try {
