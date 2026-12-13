@@ -35,7 +35,7 @@ type GestureAction = 'interested' | 'not_interested';
 export default function QuickScreen() {
   const theme = useAppTheme();
   const router = useRouter();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const [articles, setArticles] = useState<TfnArticle[]>([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
