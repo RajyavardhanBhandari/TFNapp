@@ -25,4 +25,7 @@ Core Radar topic/sector following and a WordPress-backed matching feed are imple
 
 ## Verification
 - Supabase migration applied successfully.
-- CI/typecheck and Expo web export must pass on this branch before PR merge.
+- GitHub Actions CI passed for the PR head: TypeScript type-check and Expo web export both succeeded.
+- PR #12 squash-merged into `feat/phase-7-personalization` on 2026-12-13.
+- Merge commit: `f851087e3eb83370d0d6efc234a5c74778edd7a4`.
+- The migration is present in the repository and was applied to the linked Supabase project.
