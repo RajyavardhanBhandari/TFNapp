@@ -29,6 +29,7 @@ export default function ArticleDetailScreen() {
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
 
   const load = useCallback(async (refresh = false) => {
     const articleId = Number(id);
@@ -75,11 +76,12 @@ export default function ArticleDetailScreen() {
     if (!article || saving) return;
     if (auth.state !== 'authenticated') { router.push('/auth/sign-in'); return; }
     setSaving(true);
+    setSaveError(undefined);
     try {
       if (saved) { await unsaveArticle(article.id); setSaved(false); }
       else { await saveArticle(article.id); setSaved(true); }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update your saved stories.');
+      setSaveError(e instanceof Error ? e.message : 'Could not update your saved stories.');
     } finally { setSaving(false); }
   }, [article, auth.state, router, saved, saving]);
 
@@ -117,6 +119,7 @@ export default function ArticleDetailScreen() {
             </View>
           </View>
           {article.featuredImage?.url ? <Image accessibilityLabel={article.featuredImage.alt || article.title} source={{ uri: article.featuredImage.url }} resizeMode="cover" style={[styles.hero, { backgroundColor: theme.colors.surface, aspectRatio: article.featuredImage.width && article.featuredImage.height ? article.featuredImage.width / article.featuredImage.height : 16 / 9 }]} /> : null}
+          {saveError ? <Text style={[styles.saveError, { color: theme.colors.error }]}>{saveError}</Text> : null}
           <View style={[styles.actions, { borderColor: theme.colors.border }]}>
             <Pressable accessibilityRole="button" accessibilityLabel={saved ? "Remove saved article" : "Save article"} disabled={saving} onPress={() => void toggleSaved()} style={styles.action}><Text style={[styles.actionText, { color: theme.colors.text }]}>{saving ? "Saving…" : saved ? "Saved ✓" : "Save"}</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Share article" onPress={() => void share()} style={styles.action}><Text style={[styles.actionText, { color: theme.colors.text }]}>Share</Text></Pressable>
@@ -164,6 +167,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, marginVertical: 20 },
   action: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontSize: 13, fontWeight: '800' },
+  saveError: { fontSize: 13, lineHeight: 18, marginTop: 12 },
   body: { marginTop: 2 },
   related: { marginTop: 28 },
   relatedTitle: { fontSize: 22, fontWeight: '900', marginBottom: 12 },
