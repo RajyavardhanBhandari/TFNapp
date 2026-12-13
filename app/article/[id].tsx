@@ -13,12 +13,12 @@ import { isArticleSaved, saveArticle, unsaveArticle } from '../../src/saved/serv
 
 function Skeleton({ height }: { height: number }) {
   const theme = useAppTheme();
-  const auth = useAuth();
   return <View style={[styles.skeleton, { height, backgroundColor: theme.colors.surface }]} />;
 }
 
 export default function ArticleDetailScreen() {
   const theme = useAppTheme();
+  const auth = useAuth();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id?: string }>();
