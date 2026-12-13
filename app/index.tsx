@@ -16,7 +16,8 @@ export default function Index() {
 
   useEffect(() => {
     let active = true;
-    if (!user || !supabase) {
+    const client = supabase;
+    if (!user || !client) {
       setStatus(null);
       setProfileError(false);
       return () => { active = false; };
@@ -25,7 +26,7 @@ export default function Index() {
     const run = async () => {
       setProfileError(false);
       try {
-        const { data, error } = await supabase
+        const { data, error } = await client
           .from('profiles')
           .select('onboarding_completed, personalization_status')
           .eq('id', user.id)
