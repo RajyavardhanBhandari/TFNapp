@@ -60,7 +60,10 @@ export function scoreArticles(
 ): ScoredArticle[] {
   const signalScores = new Map<number, number>();
   const positiveIds = new Set<number>();
+  const latestSignal = new Map<number, Signal>();
   for (const signal of signals) {
+    const previous = latestSignal.get(signal.content_id);
+    if (!previous || new Date(signal.created_at).getTime() > new Date(previous.created_at).getTime()) latestSignal.set(signal.content_id, signal);
     const ageDays = Math.max(0, (now - new Date(signal.created_at).getTime()) / 86_400_000);
     if (!Number.isFinite(ageDays) || ageDays > SIGNAL_LOOKBACK_DAYS) continue;
     const recencyDecay = Math.max(0.25, 1 - ageDays / SIGNAL_LOOKBACK_DAYS);
@@ -69,7 +72,7 @@ export function scoreArticles(
     if (signal.signal_type === 'right_swipe' || signal.signal_type === 'article_opened') positiveIds.add(signal.content_id);
   }
 
-  return articles.map((article) => {
+  return articles.filter((article) => latestSignal.get(article.id)?.signal_type !== 'left_swipe').map((article) => {
     let score = 0;
     const reasons: RecommendationReason[] = [];
     const matched = interests.some((interest) => interestMatches(article, interest));
