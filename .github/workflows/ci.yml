@@ -47,6 +47,8 @@ jobs:
   dependency-audit:
     name: npm dependency audit report
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -57,8 +59,28 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Reconcile package lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Apply non-breaking security fixes to lockfile
+        run: npm audit fix --package-lock-only --ignore-scripts --no-fund
+
+      - name: Commit updated lockfile to pull request branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          git fetch origin "$HEAD_BRANCH"
+          git checkout -B "$HEAD_BRANCH" "origin/$HEAD_BRANCH"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: sync and patch dependency lockfile"
+            git push origin "HEAD:$HEAD_BRANCH"
+          else
+            echo "Lockfile already synchronized and patched."
+          fi
 
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
