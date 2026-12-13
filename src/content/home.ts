@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCached, setCached } from './cache';
 import { getArticles, getCategories } from './wordpress';
-import type { TfnArticle, TfnCategory } from './types';
+import type { TfnArticle, TfnCategory, TfnPagination } from './types';
 
 const PERSISTENT_HOME_CACHE_KEY = 'tfn:home-content:v2';
 
@@ -15,6 +15,7 @@ export type HomeContent = {
   technology: TfnArticle[];
   ai: TfnArticle[];
   categories: TfnCategory[];
+  pagination?: TfnPagination;
 };
 
 function findCategory(categories: TfnCategory[], slugs: string[], names: string[]): TfnCategory | undefined {
@@ -34,7 +35,7 @@ function uniqueArticles(articles: TfnArticle[]): TfnArticle[] {
   });
 }
 
-function primaryContent(latest: TfnArticle[]): HomeContent {
+function primaryContent(latest: TfnArticle[], page: TfnPagination): HomeContent {
   return {
     latest,
     featured: latest[0],
@@ -45,6 +46,7 @@ function primaryContent(latest: TfnArticle[]): HomeContent {
     technology: [],
     ai: [],
     categories: [],
+    pagination: page,
   };
 }
 
@@ -75,7 +77,7 @@ export async function getHomeContent(options: { refresh?: boolean } = {}): Promi
   }
 
   const latestPage = await getArticles({ page: 1, perPage: 8, refresh: options.refresh });
-  const result = primaryContent(uniqueArticles(latestPage.items));
+  const result = primaryContent(uniqueArticles(latestPage.items), latestPage.pagination);
   setCached(cacheKey, result);
   void AsyncStorage.setItem(PERSISTENT_HOME_CACHE_KEY, JSON.stringify(result)).catch(() => undefined);
   return result;
