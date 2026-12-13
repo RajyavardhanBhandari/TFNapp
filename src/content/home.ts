@@ -53,15 +53,15 @@ function primaryContent(latest: TfnArticle[]): HomeContent {
  * Secondary category sections are deliberately loaded separately so a slow
  * taxonomy or category endpoint cannot block the main feed.
  */
-export async function getHomeContent(): Promise<HomeContent> {
+export async function getHomeContent(options: { refresh?: boolean } = {}): Promise<HomeContent> {
   const cacheKey = 'home:content:v2';
-  const cached = getCached<HomeContent>(cacheKey);
+  const cached = options.refresh ? undefined : getCached<HomeContent>(cacheKey);
   if (cached) return cached;
 
   // Render the last successful feed immediately on cold launches while offline
   // or while WordPress is still warming up.
   try {
-    const persisted = await AsyncStorage.getItem(PERSISTENT_HOME_CACHE_KEY);
+    const persisted = options.refresh ? null : await AsyncStorage.getItem(PERSISTENT_HOME_CACHE_KEY);
     if (persisted) {
       const parsed = JSON.parse(persisted) as HomeContent;
       if (parsed && Array.isArray(parsed.latest)) {
@@ -74,7 +74,7 @@ export async function getHomeContent(): Promise<HomeContent> {
     // A corrupt or unavailable local cache must never block the network feed.
   }
 
-  const latestPage = await getArticles({ page: 1, perPage: 8 });
+  const latestPage = await getArticles({ page: 1, perPage: 8, refresh: options.refresh });
   const result = primaryContent(uniqueArticles(latestPage.items));
   setCached(cacheKey, result);
   void AsyncStorage.setItem(PERSISTENT_HOME_CACHE_KEY, JSON.stringify(result)).catch(() => undefined);
