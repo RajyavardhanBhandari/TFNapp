@@ -1,5 +1,5 @@
 import { Redirect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { supabase } from '../src/lib/supabase';
 import { useAuth } from '../src/user/auth';
@@ -13,32 +13,6 @@ export default function Index() {
   const [status, setStatus] = useState<OnboardingStatus | null>(null);
   const [profileError, setProfileError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-
-  const loadProfile = useCallback(async () => {
-    if (!user || !supabase) {
-      setStatus(null);
-      setProfileError(false);
-      return;
-    }
-
-    setProfileError(false);
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('onboarding_completed, personalization_status')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      if (error) throw error;
-      if (!data?.onboarding_completed) {
-        setStatus('not_started');
-      } else {
-        setStatus((data.personalization_status as OnboardingStatus | null) ?? 'not_started');
-      }
-    } catch {
-      setProfileError(true);
-    }
-  }, [user]);
 
   useEffect(() => {
     let active = true;
