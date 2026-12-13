@@ -86,9 +86,9 @@ Deno.serve(async(req:Request)=>{
  else {
    const now=Date.now(),day=new Date(now-24*60*60*1000).toISOString(),hour=new Date(now-60*60*1000).toISOString();
    const [daily,hourly,sameCategory]=await Promise.all([
-     admin.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",userId).gte("created_at",day).neq("delivery_decision","suppressed"),
+     admin.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",userId).gte("created_at",day).in("delivery_decision",["send_now","push_only"]),
      admin.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",userId).gte("created_at",hour).in("delivery_decision",["send_now","push_only"]),
-     admin.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",userId).eq("category",category).gte("created_at",day).neq("delivery_decision","suppressed")
+     admin.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",userId).eq("category",category).gte("created_at",day).in("delivery_decision",["send_now","push_only"])
    ]);
    const capped=importance!=="breaking"&&((daily.count??0)>=MAX_PUSH_PER_DAY||(hourly.count??0)>=MAX_PUSH_PER_HOUR||(sameCategory.count??0)>=MAX_SAME_CATEGORY_PER_DAY);
    if(capped){decision=inAppEnabled?"in_app_only":"suppressed";decisionReason="frequency_or_category_cap";}
