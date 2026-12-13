@@ -3,7 +3,7 @@
 ## Status
 Implementation branch: `feat/phase-13-trending`.
 Base: `feat/phase-7-personalization`.
-This phase is not yet merged. CI and review are pending.
+Merged into `feat/phase-7-personalization` on 2026-12-13. PR #16 passed CI (TypeScript and Expo web export).
 
 ## Implemented
 - Replaced the Discover placeholder with a Trending experience.
@@ -35,12 +35,10 @@ The Master Plan also calls for trending companies and founders. The current veri
 - No new Supabase data or analytics endpoint is assumed.
 
 ## Verification
-- Pending PR CI (TypeScript and Expo web export).
+- PR #16 CI passed: TypeScript check and Expo web export.
 - Physical iOS and Android visual/interaction checks remain required.
 - Live WordPress availability and real category/tag population should be confirmed in app runtime; the external API could not be independently opened through the current browser inspection tool.
 
 ## Next steps
-1. Complete CI and review/fix any failures.
-2. Merge to `feat/phase-7-personalization`.
-3. Validate on native devices.
-4. For full Master Plan Trending scope, add trustworthy aggregate read/share analytics and a verified company/founder entity source before claiming popularity rankings or entity trends.
+1. Validate on native iOS and Android devices.
+2. For full Master Plan Trending scope, add trustworthy aggregate read/share analytics and a verified company/founder entity source before claiming popularity rankings or entity trends.

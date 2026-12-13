@@ -9,6 +9,7 @@ on:
       - feat/phase-10-radar
       - feat/phase-11-notifications
       - feat/notification-intelligence-v1
+      - feat/phase-14-funding-business
   push:
     branches:
       - feat/phase-8-quick
@@ -18,6 +19,7 @@ on:
       - feat/phase-10-radar
       - feat/phase-11-notifications
       - feat/notification-intelligence-v1
+      - feat/phase-14-funding-business
 
 jobs:
   validate:
