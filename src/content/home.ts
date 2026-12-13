@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCached, setCached } from './cache';
 import { getArticles, getCategories } from './wordpress';
+import { getRecommendedArticles } from './recommendations';
 import type { TfnArticle, TfnCategory, TfnPagination } from './types';
 
 const PERSISTENT_HOME_CACHE_KEY = 'tfn:home-content:v2';
@@ -91,13 +92,14 @@ export async function enrichHomeContent(base: HomeContent): Promise<HomeContent>
   const cacheKey = 'home:content:v2:enriched';
   const cached = getCached<HomeContent>(cacheKey);
   if (cached) {
-    return {
-      ...cached,
-      latest: base.latest,
-      featured: base.featured,
-      forYou: base.forYou,
-      pagination: base.pagination,
-    };
+    let forYou = base.forYou;
+    try {
+      const personalized = await getRecommendedArticles(4);
+      if (personalized?.length) forYou = personalized;
+    } catch {
+      // Preserve the chronological feed if personalization is unavailable.
+    }
+    return { ...cached, latest: base.latest, featured: base.featured, forYou, pagination: base.pagination };
   }
 
   let categories: TfnCategory[] = [];

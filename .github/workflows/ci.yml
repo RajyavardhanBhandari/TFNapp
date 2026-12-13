@@ -4,10 +4,14 @@ on:
   pull_request:
     branches:
       - feat/phase-8-quick
+      - feat/phase-7-personalization
+      - feat/phase-9-recommendation-engine
   push:
     branches:
       - feat/phase-8-quick
       - fix/phase-8-quick-interactions
+      - feat/phase-7-personalization
+      - feat/phase-9-recommendation-engine
 
 jobs:
   validate:
