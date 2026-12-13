@@ -145,8 +145,13 @@ export default function QuickScreen() {
   const undo = async () => {
     if (!lastAction || index === 0) return;
     if (lastAction.signalId) {
-      const undone = await undoQuickSignal(lastAction.signalId);
-      if (!undone) {
+      try {
+        const undone = await undoQuickSignal(lastAction.signalId);
+        if (!undone) {
+          Alert.alert('Could not undo', 'TFN could not reverse the saved preference. Please try again.');
+          return;
+        }
+      } catch {
         Alert.alert('Could not undo', 'TFN could not reverse the saved preference. Please try again.');
         return;
       }
