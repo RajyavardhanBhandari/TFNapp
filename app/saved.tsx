@@ -15,7 +15,8 @@ export default function SavedScreen() {
   const router = useRouter();
   const auth = useAuth();
   const [articles, setArticles] = useState<TfnArticle[]>([]);
-  const [missingCount, setMissingCount] = useState(0);
+  const [missingIds, setMissingIds] = useState<number[]>([]);
+  const missingCount = missingIds.length;
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +29,8 @@ export default function SavedScreen() {
       const records = await getSavedArticleRecords();
       const posts = await getArticlesByIds(records.map((record) => record.article_id));
       setArticles(posts);
-      setMissingCount(Math.max(0, records.length - posts.length));
+      const found = new Set(posts.map((post) => post.id));
+      setMissingIds(records.map((record) => record.article_id).filter((id) => !found.has(id)));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load saved stories.');
     } finally {
@@ -41,6 +43,7 @@ export default function SavedScreen() {
     if (auth.state === 'authenticated') void load();
     else if (auth.state === 'unauthenticated') {
       setArticles([]);
+      setMissingIds([]);
       setLoading(false);
     }
   }, [auth.state, auth.user?.id, load]);
@@ -52,6 +55,19 @@ export default function SavedScreen() {
       setArticles((current) => current.filter((article) => article.id !== articleId));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not remove this saved story.');
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
+  async function removeUnavailable() {
+    if (!missingIds.length) return;
+    setRemovingId(-1);
+    try {
+      await Promise.all(missingIds.map((id) => unsaveArticle(id)));
+      setMissingIds([]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not clean up unavailable saved stories.');
     } finally {
       setRemovingId(null);
     }
@@ -89,7 +105,7 @@ export default function SavedScreen() {
               </Pressable>
             </View>
           ))}
-          {missingCount > 0 ? <Text style={[styles.note, { color: theme.colors.mutedText }]}>{missingCount} saved {missingCount === 1 ? 'story is' : 'stories are'} no longer available on the TFN website.</Text> : null}
+          {missingCount > 0 ? <View style={styles.unavailable}><Text style={[styles.note, { color: theme.colors.mutedText }]}>{missingCount} saved {missingCount === 1 ? 'story is' : 'stories are'} no longer available on the TFN website.</Text><Pressable disabled={removingId === -1} onPress={() => void removeUnavailable()}><Text style={[styles.removeText, { color: theme.colors.error }]}>{removingId === -1 ? 'Removing…' : 'Remove unavailable stories'}</Text></Pressable></View> : null}
         </ScrollView>
       ) : null}
     </Screen>
@@ -109,6 +125,7 @@ const styles = StyleSheet.create({
   empty: { fontSize: 14, lineHeight: 22, marginTop: 28, textAlign: 'center' },
   error: { fontSize: 13, lineHeight: 19, marginTop: 14 },
   note: { fontSize: 12, lineHeight: 18, marginTop: 14 },
+  unavailable: { marginTop: 8, gap: 8 },
   button: { width: '100%', minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
   secondary: { width: '100%', minHeight: 50, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
 });
