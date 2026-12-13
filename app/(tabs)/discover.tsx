@@ -55,6 +55,7 @@ export default function DiscoverScreen() {
             <Text style={[styles.eyebrow, { color: theme.colors.brandAccent }]}>THE FOUNDER NATION</Text>
             <Text style={[styles.title, { color: theme.colors.text }]}>Trending</Text>
             <Text style={[styles.subtitle, { color: theme.colors.mutedText }]}>Stories and topics gaining momentum across TFN coverage.</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push("/funding-business")} style={{ marginTop: 12, alignSelf: "flex-start", borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 10 }}><Text style={{ color: theme.colors.text, fontWeight: "800", fontSize: 13 }}>Explore Funding & Business →</Text></Pressable>
           </View>
           <Pressable accessibilityRole="button" onPress={() => void load(true)}>
             <Text style={[styles.refresh, { color: theme.colors.brandAccent }]}>Refresh</Text>
