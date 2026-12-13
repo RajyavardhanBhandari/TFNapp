@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCached, setCached } from './cache';
 import { getArticles, getCategories } from './wordpress';
+import { getRecommendedArticles } from './recommendations';
 import type { TfnArticle, TfnCategory, TfnPagination } from './types';
 
 const PERSISTENT_HOME_CACHE_KEY = 'tfn:home-content:v2';
