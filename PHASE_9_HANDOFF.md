@@ -1,7 +1,7 @@
 # PHASE 9 — Recommendation Engine
 
 ## Status
-Implementation committed on `feat/phase-9-recommendation-engine` and submitted as PR #11 targeting `feat/phase-7-personalization`. TypeScript validation passed in GitHub Actions. Expo web export was still running at the time of this handoff. Native iOS/Android device verification has not been performed.
+Implementation merged through PR #11 into `feat/phase-7-personalization` on 13 December 2026. Merge commit: `7fd91cc599f0eddbbd9928ac1f7d84aaffb0ee4b`. GitHub Actions completed successfully on the implementation commit: TypeScript check and Expo web export both passed. Native iOS/Android device verification has not been performed.
 
 ## What was built
 - Centralized, deterministic recommendation scoring in `src/content/recommendations.ts`.
@@ -47,8 +47,7 @@ These are initial transparent product weights, not empirically calibrated weight
 ## What works / verification
 - Repository and Supabase schema were inspected before implementation.
 - Existing RLS-protected user tables are queried through the signed-in Supabase client.
-- TypeScript CI step passed on the initial Phase 9 CI run.
-- Expo web export was pending at the time this file was written.
+- GitHub Actions run `49117947779` completed successfully: dependency installation, TypeScript check, and Expo web export passed.
 - No production user data was changed or seeded for testing.
 
 ## Known limitations / technical debt
@@ -64,4 +63,4 @@ These are initial transparent product weights, not empirically calibrated weight
 No additions or changes.
 
 ## Exact next step
-Complete GitHub Actions (TypeScript + Expo web export), merge PR #11 if checks pass, then run the app locally on iOS and Android with a test account to verify opt-in, opt-out, personalized For You ranking, chronological guest fallback, and left-swipe exclusion. After that, proceed to Phase 10 — TFN Radar.
+Run the merged app locally on iOS and Android with a test account to verify opt-in, opt-out, personalized For You ranking, chronological guest fallback, and left-swipe exclusion. Then proceed to Phase 10 — TFN Radar.
