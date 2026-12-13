@@ -29,3 +29,13 @@ No fake notifications are seeded. WordPress editorial events, Radar activity and
 - Edge Function deployed with JWT verification and additional service-role bearer validation.
 - CI typecheck and Expo web export to be checked on PR.
 - Native permission, APNs/FCM delivery and tap behavior need physical-device verification.
+
+
+## Backend event publishing
+- Deployed Edge Functions: `publish-notification` and `dispatch-notification`, both active with JWT verification and additional service-role bearer validation.
+- Trusted backend producers call `publish-notification` with a user ID, one of the six supported categories, title, body, optional app-relative deep link and optional JSON data. The function creates the in-app notification and calls the dispatcher.
+- Never expose or commit the service-role key. WordPress webhook/event producer integration is still a separate deployment task because no verified WordPress webhook source or secret was configured in this phase.
+
+## Verification update
+- Supabase migration applied to project `jxavpdoijxicagrnywrd`; RLS enabled and policy counts verified for all three tables.
+- GitHub CI uses `npm install` to reconcile the new SDK-compatible dependency during build. Run `npm install` locally after pulling to synchronize the package lock.
