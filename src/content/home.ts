@@ -1,6 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCached, setCached } from './cache';
 import { getArticles, getCategories } from './wordpress';
-import type { TfnArticle, TfnCategory } from './types';
+import type { TfnArticle, TfnCategory, TfnPagination } from './types';
+
+const PERSISTENT_HOME_CACHE_KEY = 'tfn:home-content:v2';
 
 export type HomeContent = {
   latest: TfnArticle[];
@@ -12,6 +15,7 @@ export type HomeContent = {
   technology: TfnArticle[];
   ai: TfnArticle[];
   categories: TfnCategory[];
+  pagination?: TfnPagination;
 };
 
 function findCategory(categories: TfnCategory[], slugs: string[], names: string[]): TfnCategory | undefined {
@@ -31,7 +35,7 @@ function uniqueArticles(articles: TfnArticle[]): TfnArticle[] {
   });
 }
 
-function primaryContent(latest: TfnArticle[]): HomeContent {
+function primaryContent(latest: TfnArticle[], page: TfnPagination): HomeContent {
   return {
     latest,
     featured: latest[0],
@@ -42,6 +46,7 @@ function primaryContent(latest: TfnArticle[]): HomeContent {
     technology: [],
     ai: [],
     categories: [],
+    pagination: page,
   };
 }
 
@@ -50,14 +55,31 @@ function primaryContent(latest: TfnArticle[]): HomeContent {
  * Secondary category sections are deliberately loaded separately so a slow
  * taxonomy or category endpoint cannot block the main feed.
  */
-export async function getHomeContent(): Promise<HomeContent> {
+export async function getHomeContent(options: { refresh?: boolean } = {}): Promise<HomeContent> {
   const cacheKey = 'home:content:v2';
-  const cached = getCached<HomeContent>(cacheKey);
+  const cached = options.refresh ? undefined : getCached<HomeContent>(cacheKey);
   if (cached) return cached;
 
-  const latestPage = await getArticles({ page: 1, perPage: 8 });
-  const result = primaryContent(uniqueArticles(latestPage.items));
+  // Render the last successful feed immediately on cold launches while offline
+  // or while WordPress is still warming up.
+  try {
+    const persisted = options.refresh ? null : await AsyncStorage.getItem(PERSISTENT_HOME_CACHE_KEY);
+    if (persisted) {
+      const parsed = JSON.parse(persisted) as HomeContent;
+      if (parsed && Array.isArray(parsed.latest)) {
+        setCached(cacheKey, parsed);
+        if (parsed.categories?.length) setCached('home:content:v2:enriched', parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // A corrupt or unavailable local cache must never block the network feed.
+  }
+
+  const latestPage = await getArticles({ page: 1, perPage: 8, refresh: options.refresh });
+  const result = primaryContent(uniqueArticles(latestPage.items), latestPage.pagination);
   setCached(cacheKey, result);
+  void AsyncStorage.setItem(PERSISTENT_HOME_CACHE_KEY, JSON.stringify(result)).catch(() => undefined);
   return result;
 }
 
@@ -74,6 +96,7 @@ export async function enrichHomeContent(base: HomeContent): Promise<HomeContent>
       latest: base.latest,
       featured: base.featured,
       forYou: base.forYou,
+      pagination: base.pagination,
     };
   }
 
@@ -157,5 +180,6 @@ export async function enrichHomeContent(base: HomeContent): Promise<HomeContent>
 
   setCached(cacheKey, result);
   setCached('home:content:v2', result);
+  void AsyncStorage.setItem(PERSISTENT_HOME_CACHE_KEY, JSON.stringify(result)).catch(() => undefined);
   return result;
 }

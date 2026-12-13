@@ -37,6 +37,9 @@ export default function ArticleDetailScreen() {
       if (refresh) setRefreshing(true); else setLoading(true);
       const result = await getArticleById(articleId);
       setArticle(result);
+      // Show the article as soon as its own request completes. Related stories
+      // are secondary and must not keep the full article behind a loader.
+      setLoading(false);
       try {
         const candidates = await getRelatedArticlesForArticle(result);
         setRelated(getRelatedArticles(result, candidates));
