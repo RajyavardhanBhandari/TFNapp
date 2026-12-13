@@ -24,5 +24,5 @@ create policy "Users can unsave own articles"
   on public.saved_articles for delete to authenticated
   using ((select auth.uid()) = user_id);
 
-revoke all on table public.saved_articles from anon;
+revoke all on table public.saved_articles from anon, authenticated, public;
 grant select, insert, delete on table public.saved_articles to authenticated;
