@@ -1,6 +1,26 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { AppHeader } from '../src/components/AppHeader';
 import { Screen } from '../src/components/Screen';
-import { StyleSheet, Text } from 'react-native';
 import { useAppTheme } from '../src/theme';
-export default function NotificationsScreen() { const theme=useAppTheme(); return <Screen><AppHeader title="Notifications" back/><Text style={[styles.title,{color:theme.colors.text}]}>Notifications</Text><Text style={[styles.body,{color:theme.colors.mutedText}]}>Notification center and push infrastructure will be connected in the Notifications phase.</Text></Screen>; }
-const styles=StyleSheet.create({title:{fontSize:32,fontWeight:'800',marginTop:18},body:{fontSize:16,lineHeight:24,marginTop:8}});
+import { useAuth } from '../src/user/auth';
+import { getNotifications, markAllNotificationsRead, markNotificationRead, type NotificationItem } from '../src/notifications/service';
+function timeLabel(value:string){return new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}
+export default function NotificationsScreen(){
+ const theme=useAppTheme(),router=useRouter(),auth=useAuth();
+ const [items,setItems]=useState<NotificationItem[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false);
+ const refresh=useCallback(async()=>{setLoading(true);setError(null);try{setItems(await getNotifications());}catch(e){setError(e instanceof Error?e.message:'Unable to load notifications.');}finally{setLoading(false);}},[]);
+ useEffect(()=>{if(auth.state==='authenticated')void refresh();else if(auth.state==='unauthenticated'){setItems([]);setLoading(false);}},[auth.state,auth.user?.id,refresh]);
+ const unread=items.filter(item=>!item.read_at).length;
+ async function openItem(item:NotificationItem){try{if(!item.read_at){await markNotificationRead(item.id);setItems(current=>current.map(x=>x.id===item.id?{...x,read_at:new Date().toISOString()}:x));}}catch(e){setError(e instanceof Error?e.message:'Could not update notification.');}const path=item.deep_link;if(path&&path.startsWith('/'))router.push(path as never);}
+ async function markAll(){setBusy(true);setError(null);try{await markAllNotificationsRead();setItems(current=>current.map(x=>({...x,read_at:x.read_at??new Date().toISOString()})));}catch(e){setError(e instanceof Error?e.message:'Could not mark notifications as read.');}finally{setBusy(false);}}
+ return <Screen><AppHeader title="Notifications" back/><View style={styles.wrap}>
+ <View style={styles.heading}><View style={{flex:1}}><Text style={[styles.title,{color:theme.colors.text}]}>Your updates</Text><Text style={[styles.subtitle,{color:theme.colors.mutedText}]}>{unread?unread+' unread':'You’re all caught up'}</Text></View>{unread>0?<Pressable disabled={busy} onPress={()=>void markAll()}><Text style={[styles.action,{color:theme.colors.brandAccent}]}>Mark all read</Text></Pressable>:null}</View>
+ <Pressable onPress={()=>router.push('/account/notifications')} style={[styles.preferences,{backgroundColor:theme.colors.surface,borderColor:theme.colors.border}]}><Text style={[styles.prefTitle,{color:theme.colors.text}]}>Notification preferences</Text><Text style={[styles.prefText,{color:theme.colors.mutedText}]}>Choose which TFN updates appear in the app and reach your device.</Text></Pressable>
+ {auth.state==='unauthenticated'?<Text style={[styles.empty,{color:theme.colors.mutedText}]}>Sign in to see notifications linked to your TFN account.</Text>:null}{loading?<ActivityIndicator style={{marginTop:28}} color={theme.colors.brandAccent}/>:null}{error?<Text style={[styles.error,{color:theme.colors.error}]}>{error}</Text>:null}
+ {!loading&&auth.state==='authenticated'&&items.length===0?<Text style={[styles.empty,{color:theme.colors.mutedText}]}>No notifications yet. Important TFN stories and updates will appear here.</Text>:null}
+ {items.map(item=><Pressable key={item.id} onPress={()=>void openItem(item)} style={[styles.item,{borderBottomColor:theme.colors.border,backgroundColor:item.read_at?'transparent':theme.colors.surface}]}><View style={styles.itemTop}><Text style={[styles.category,{color:theme.colors.brandAccent}]}>{item.category.replace('_',' ').toUpperCase()}</Text><Text style={[styles.time,{color:theme.colors.mutedText}]}>{timeLabel(item.created_at)}</Text></View><Text style={[styles.itemTitle,{color:theme.colors.text}]}>{item.title}</Text><Text style={[styles.itemBody,{color:theme.colors.mutedText}]}>{item.body}</Text>{!item.read_at?<View style={[styles.unreadDot,{backgroundColor:theme.colors.brandAccent}]}/>:null}</Pressable>)}
+ </View></Screen>;
+}
+const styles=StyleSheet.create({wrap:{maxWidth:640,width:'100%',alignSelf:'center'},heading:{flexDirection:'row',alignItems:'center',marginTop:12,marginBottom:18},title:{fontSize:29,fontWeight:'800'},subtitle:{fontSize:13,marginTop:4},action:{fontSize:13,fontWeight:'800'},preferences:{borderWidth:1,borderRadius:14,padding:15,marginBottom:16},prefTitle:{fontSize:15,fontWeight:'800'},prefText:{fontSize:13,lineHeight:19,marginTop:4},item:{padding:15,borderBottomWidth:StyleSheet.hairlineWidth,borderRadius:10,marginBottom:5,position:'relative'},itemTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:7},category:{fontSize:10,fontWeight:'800',letterSpacing:1},time:{fontSize:11},itemTitle:{fontSize:16,fontWeight:'800',paddingRight:12},itemBody:{fontSize:13,lineHeight:19,marginTop:5,paddingRight:10},unreadDot:{position:'absolute',right:14,top:18,width:7,height:7,borderRadius:4},empty:{fontSize:14,lineHeight:21,marginTop:20},error:{fontSize:13,marginVertical:10}});
