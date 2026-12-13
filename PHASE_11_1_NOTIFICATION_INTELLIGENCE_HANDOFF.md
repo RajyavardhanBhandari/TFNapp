@@ -1,7 +1,12 @@
 # TFN Notification Intelligence — V1 rules layer handoff
 
 ## Status
-Implemented on `feat/notification-intelligence-v1` as an incremental extension of Phase 11. This is deterministic rules-based intelligence, not machine learning. Do not describe Levels 2 or 3 as implemented.
+Implemented, merged, and now deployed to the live Supabase project.
+- Migration: `20261213200000_phase_11_1_notification_intelligence`
+- Live migration version: `20261213181836`
+- `publish-notification`: ACTIVE, version 2, JWT verification enabled.
+- `dispatch-notification`: ACTIVE, version 5, JWT verification enabled.
+- Both deployed from the merged `feat/phase-7-personalization` source on 2026-12-13.
 
 ## What was built
 - Event metadata can carry topics, sectors, followed entity keys, target roles, industry, WordPress content ID and an event ID.
@@ -29,7 +34,7 @@ Implemented on `feat/notification-intelligence-v1` as an incremental extension o
 - `app/notifications.tsx`
 - `.github/workflows/ci.yml`
 
-## Database changes
+## Database changes and live verification
 Adds to `public.notifications`:
 - `importance`
 - `relevance_score`
@@ -38,10 +43,10 @@ Adds to `public.notifications`:
 - `delivery_decision`
 - `decision_reason`
 
-Adds a unique per-user dedupe index and a recent category lookup index. Existing RLS policies remain in place; no new client write privileges are granted.
+Live checks confirmed all six columns, their defaults/check constraints, the unique partial index `notifications_user_dedupe_unique`, and `notifications_user_category_recent_idx`. Existing notifications RLS remains enabled and unchanged. No new client write privileges were granted.
 
 ## Notification publishing contract
-Trusted producers call `publish-notification` with the existing required fields (`user_id`, `category`, `title`, `body`) and may include:
+Trusted producers call `publish-notification` with required fields (`user_id`, `category`, `title`, `body`) and may include:
 - `importance`: `breaking`, `high`, or `normal`
 - `dedupe_key`: stable per-event key
 - `data.topics`, `data.sectors`, `data.entity_keys`, `data.audience_roles`: string arrays
@@ -51,24 +56,16 @@ Trusted producers call `publish-notification` with the existing required fields 
 
 The service-role credential remains server-only. No new app environment variables are required.
 
-## Important limitations
-- This branch adds the decision engine and schema migration; the live Supabase migration and Edge Function deployments must be completed after code review/merge.
-- WordPress event producers are not connected, so real editorial events will not automatically flow through the new evaluator yet.
-- The current rules are initial product policy, not calibrated using production outcomes.
+## Remaining limitations and follow-up
+- WordPress event producers are not connected, so new editorial events will not automatically flow through the evaluator yet.
+- The rules are initial product policy, not calibrated using production outcomes.
 - Scheduling, quiet hours and digest batching need a reliable scheduler/queue and are not implemented in this first rules layer.
 - Adaptive learning, best-time prediction, predictive ranking and generated daily briefings are later Level 2/3 work.
 - Native push delivery still depends on the existing EAS project ID, APNs/FCM credentials and physical-device testing recorded in `PHASE_11_HANDOFF.md`.
+- Live end-to-end decision tests (interest/Radar/role matches, low relevance, duplicate key, preferences, rate limits and breaking-news bypass) still need a dedicated test account and controlled test events. No notifications were sent to real users during deployment.
 
-## Verification plan
-- GitHub Actions: TypeScript check and Expo web export.
-- Apply the migration to Supabase, then deploy both updated Edge Functions.
-- Verify the new columns and unique index.
-- Test with synthetic test users/events: matching interest, Radar follow, role, low relevance, duplicate key, channel preferences, rate limits and breaking-news bypass.
-- Do not send test notifications to real users.
-
-## Next steps
-1. Review and merge this PR after CI passes.
-2. Apply the migration and deploy both Edge Functions.
-3. Connect a trusted WordPress/event producer with stable dedupe keys and accurate event metadata.
-4. Run test-account validation before enabling live event notifications.
-5. Plan Level 2 adaptive intelligence only after collecting consented engagement data.
+## Verification completed
+- GitHub Actions TypeScript check and Expo web export had passed for the merged source.
+- Live migration recorded and schema/indexes verified.
+- Both updated Edge Functions are ACTIVE and retain JWT verification.
+- Supabase security advisor still reports leaked-password protection disabled; address this separately before production launch.
