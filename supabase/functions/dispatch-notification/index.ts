@@ -7,7 +7,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
  const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),url=Deno.env.get("SUPABASE_URL");
  if(!key||!url)return json({error:"Server configuration missing"},500);
- const bearer=req.headers.get("Authorization")?.replace(/^Bearer\\s+/i,"");
+ const bearer=req.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
  if(!bearer||bearer!==key)return json({error:"Unauthorized"},401);
  let body:{notification_id?:string};try{body=await req.json();}catch{return json({error:"Invalid JSON"},400);}
  if(!body.notification_id||!/^[0-9a-f-]{36}$/i.test(body.notification_id))return json({error:"notification_id is required"},400);
