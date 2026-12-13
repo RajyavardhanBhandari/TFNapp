@@ -295,7 +295,7 @@ export default function QuickScreen() {
               >
                 {current.featuredImage?.url ? (
                   <Image
-                    source={{ uri: current.featuredImage.url }}
+                    source={{ uri: current.featuredImage.cardUrl ?? current.featuredImage.url }}
                     accessibilityLabel={current.featuredImage.alt || current.title}
                     resizeMode="cover"
                     style={styles.image}
