@@ -23,3 +23,19 @@ export async function getArticles(params: { page?: number; perPage?: number; cat
 export async function getArticleById(id: number): Promise<TfnArticle> { const cacheKey = `article:id:${id}`; const cached = getCached<TfnArticle>(cacheKey); if (cached) return cached; const response = await request<WpPost>(`posts/${id}`, { _embed: 1 }); const [article] = await normalizePosts([response.data]); setCached(cacheKey, article); return article; }
 export async function getArticleBySlug(slug: string): Promise<TfnArticle | undefined> { const cacheKey = `article:slug:${slug}`; const cached = getCached<TfnArticle>(cacheKey); if (cached) return cached; const response = await request<WpPost[]>('posts', { slug, _embed: 1, per_page: 1 }); if (!response.data.length) return undefined; const [article] = await normalizePosts(response.data); setCached(cacheKey, article); return article; }
 export async function getRelatedArticlesForArticle(article: TfnArticle, perPage = 12): Promise<TfnArticle[]> { const categoryId = article.categories[0]?.id; const result = await getArticles({ page: 1, perPage, categoryId }); return result.items.filter((candidate) => candidate.id !== article.id); }
+
+/** Fetch saved WordPress posts in one request while keeping WordPress as the content source of truth. */
+export async function getArticlesByIds(ids: number[]): Promise<TfnArticle[]> {
+  const uniqueIds = [...new Set(ids.filter((id) => Number.isSafeInteger(id) && id > 0))].slice(0, 100);
+  if (!uniqueIds.length) return [];
+  const response = await request<WpPost[]>('posts', {
+    include: uniqueIds.join(','),
+    per_page: uniqueIds.length,
+    orderby: 'include',
+    status: 'publish',
+    _embed: 1,
+  });
+  const articles = await normalizePosts(response.data);
+  const order = new Map(uniqueIds.map((id, index) => [id, index]));
+  return articles.sort((a, b) => (order.get(a.id) ?? 999) - (order.get(b.id) ?? 999));
+}
