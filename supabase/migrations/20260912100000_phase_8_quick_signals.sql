@@ -31,3 +31,6 @@ with check ((select auth.uid()) = user_id);
 create policy "Users can delete own content signals"
 on public.user_content_signals for delete to authenticated
 using ((select auth.uid()) = user_id);
+-- The table is only used by signed-in users. RLS remains the row-level boundary.
+revoke all on table public.user_content_signals from anon;
+grant select, insert, update, delete on table public.user_content_signals to authenticated;
