@@ -85,3 +85,24 @@ export async function skipPersonalization(): Promise<void> {
     .eq('id', userData.user.id);
   if (error) throw error;
 }
+
+/** Read the signed-in user's explicit recommendation preference. */
+export async function getPersonalizationConsent(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!auth.user) return false;
+  const { data, error } = await supabase.from('profiles').select('personalization_consent').eq('id', auth.user.id).maybeSingle();
+  if (error) throw error;
+  return data?.personalization_consent === true;
+}
+
+/** Update only the signed-in user's own recommendation preference. */
+export async function setPersonalizationConsent(enabled: boolean): Promise<void> {
+  if (!supabase) throw new Error('Account services are not configured yet.');
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!auth.user) throw new Error('You must be signed in to change this preference.');
+  const { error } = await supabase.from('profiles').update({ personalization_consent: enabled }).eq('id', auth.user.id);
+  if (error) throw error;
+}
