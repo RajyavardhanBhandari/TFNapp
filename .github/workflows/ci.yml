@@ -6,6 +6,7 @@ on:
       - feat/phase-8-quick
       - feat/phase-7-personalization
       - feat/phase-9-recommendation-engine
+      - feat/phase-10-radar
   push:
     branches:
       - feat/phase-8-quick
