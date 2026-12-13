@@ -1,4 +1,5 @@
-import { Platform } from 'react-native';\nimport AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
