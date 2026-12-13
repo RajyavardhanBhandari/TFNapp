@@ -39,6 +39,9 @@ export default function QuickScreen() {
   const [articles, setArticles] = useState<TfnArticle[]>([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
   const [lastAction, setLastAction] = useState<Action>();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -49,8 +52,10 @@ export default function QuickScreen() {
     try {
       setLoading(true);
       setError(false);
-      const feed = await getQuickFeed(6);
-      setArticles(feed);
+      const feed = await getQuickFeed(1, 6);
+      setArticles(feed.items);
+      setPage(1);
+      setHasMore(feed.hasNextPage);
       setIndex(0);
       setLastAction(undefined);
       position.setValue({ x: 0, y: 0 });
@@ -66,6 +71,25 @@ export default function QuickScreen() {
   }, [load]);
 
   const current = articles[index];
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = page + 1;
+      const feed = await getQuickFeed(nextPage, 6);
+      setArticles((existing) => {
+        const known = new Set(existing.map((article) => article.id));
+        return [...existing, ...feed.items.filter((article) => !known.has(article.id))];
+      });
+      setPage(nextPage);
+      setHasMore(feed.hasNextPage);
+    } catch {
+      Alert.alert('Could not load more stories', 'Please check your connection and try again.');
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, loadingMore, page]);
 
   const recordFeedback = useCallback(
     async (type: 'interested' | 'not_interested') => {
@@ -237,10 +261,16 @@ export default function QuickScreen() {
       ) : !current ? (
         <View style={styles.center}>
           <Text style={[styles.stateTitle, { color: theme.colors.text }]}>You’re all caught up.</Text>
-          <Text style={{ color: theme.colors.mutedText }}>Swipe back for the previous story or refresh for more.</Text>
-          <Pressable onPress={() => void load()} style={[styles.button, { backgroundColor: theme.colors.text }]}>
-            <Text style={{ color: theme.colors.inverseText }}>Refresh stories</Text>
-          </Pressable>
+          <Text style={{ color: theme.colors.mutedText }}>{hasMore ? 'Load the next batch of stories to keep discovering.' : 'You have reached the end of the available stories.'}</Text>
+          {hasMore ? (
+            <Pressable disabled={loadingMore} onPress={() => void loadMore()} style={[styles.button, { backgroundColor: theme.colors.text, opacity: loadingMore ? 0.65 : 1 }]}>
+              <Text style={{ color: theme.colors.inverseText }}>{loadingMore ? 'Loading…' : 'Load more stories'}</Text>
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => void load()} style={[styles.button, { backgroundColor: theme.colors.text }]}>
+              <Text style={{ color: theme.colors.inverseText }}>Refresh stories</Text>
+            </Pressable>
+          )}
         </View>
       ) : (
         <>
