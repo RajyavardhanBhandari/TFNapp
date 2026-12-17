@@ -1,3 +1,28 @@
 {
- "expo":{"name":"The Founder Nation","slug":"tfnapp","version":"0.1.0","orientation":"portrait","userInterfaceStyle":"automatic","scheme":"tfn","plugins":["expo-router",["expo-notifications",{"defaultChannel":"default"}]],"experiments":{"typedRoutes":true},"web":{"bundler":"metro"}}
+  "expo": {
+    "name": "The Founder Nation",
+    "slug": "tfnapp",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "tfn",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "default"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "ios": {
+      "bundleIdentifier": "com.thefoundernation.news"
+    }
+  }
 }
